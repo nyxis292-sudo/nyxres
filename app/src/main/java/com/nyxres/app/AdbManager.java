@@ -3,12 +3,20 @@ package com.nyxres.app;
 import android.content.Context;
 import android.os.Build;
 
+import org.bouncycastle.asn1.x500.X500Name;
+import org.bouncycastle.cert.X509v3CertificateBuilder;
+import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter;
+import org.bouncycastle.cert.jcajce.JcaX509v3CertificateBuilder;
+import org.bouncycastle.operator.ContentSigner;
+import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder;
+
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
+import java.math.BigInteger;
 import java.security.KeyFactory;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
@@ -23,21 +31,6 @@ import java.util.Random;
 
 import io.github.muntashirakon.adb.AbsAdbConnectionManager;
 import io.github.muntashirakon.adb.AdbStream;
-import sun.security.x509.AlgorithmId;
-import sun.security.x509.CertificateAlgorithmId;
-import sun.security.x509.CertificateExtensions;
-import sun.security.x509.CertificateIssuerName;
-import sun.security.x509.CertificateSerialNumber;
-import sun.security.x509.CertificateSubjectName;
-import sun.security.x509.CertificateValidity;
-import sun.security.x509.CertificateVersion;
-import sun.security.x509.CertificateX509Key;
-import sun.security.x509.KeyIdentifier;
-import sun.security.x509.PrivateKeyUsageExtension;
-import sun.security.x509.SubjectKeyIdentifierExtension;
-import sun.security.x509.X500Name;
-import sun.security.x509.X509CertImpl;
-import sun.security.x509.X509CertInfo;
 
 public class AdbManager extends AbsAdbConnectionManager {
     private static AdbManager INSTANCE;
@@ -71,29 +64,16 @@ public class AdbManager extends AbsAdbConnectionManager {
             KeyPair kp = kpg.generateKeyPair();
             PublicKey publicKey = kp.getPublic();
             privateKey = kp.getPrivate();
-            String subject = "CN=nyxres";
-            String algorithmName = "SHA512withRSA";
-            long expiryDate = System.currentTimeMillis() + 10L * 365 * 86400000L;
-            CertificateExtensions ext = new CertificateExtensions();
-            ext.set("SubjectKeyIdentifier", new SubjectKeyIdentifierExtension(
-                    new KeyIdentifier(publicKey).getIdentifier()));
-            X500Name x500Name = new X500Name(subject);
+
+            X500Name name = new X500Name("CN=nyxres");
             Date notBefore = new Date();
-            Date notAfter = new Date(expiryDate);
-            ext.set("PrivateKeyUsage", new PrivateKeyUsageExtension(notBefore, notAfter));
-            CertificateValidity validity = new CertificateValidity(notBefore, notAfter);
-            X509CertInfo info = new X509CertInfo();
-            info.set("version", new CertificateVersion(2));
-            info.set("serialNumber", new CertificateSerialNumber(new Random().nextInt() & Integer.MAX_VALUE));
-            info.set("algorithmID", new CertificateAlgorithmId(AlgorithmId.get(algorithmName)));
-            info.set("subject", new CertificateSubjectName(x500Name));
-            info.set("key", new CertificateX509Key(publicKey));
-            info.set("validity", validity);
-            info.set("issuer", new CertificateIssuerName(x500Name));
-            info.set("extensions", ext);
-            X509CertImpl cert = new X509CertImpl(info);
-            cert.sign(privateKey, algorithmName);
-            certificate = cert;
+            Date notAfter = new Date(System.currentTimeMillis() + 10L * 365 * 86400000L);
+            BigInteger serial = BigInteger.valueOf(new Random().nextInt() & Integer.MAX_VALUE);
+            X509v3CertificateBuilder builder = new JcaX509v3CertificateBuilder(
+                    name, serial, notBefore, notAfter, name, publicKey);
+            ContentSigner signer = new JcaContentSignerBuilder("SHA512withRSA").build(privateKey);
+            certificate = new JcaX509CertificateConverter().getCertificate(builder.build(signer));
+
             writeAll(kf, privateKey.getEncoded());
             writeAll(cf, certificate.getEncoded());
         }
