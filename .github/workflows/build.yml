@@ -14,7 +14,8 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: 8.5
-      - run: gradle assembleDebug --no-daemon
+      - name: Build
+        run: gradle assembleDebug --no-daemon -q 2>&1 | grep -E -A3 "error:|What went wrong|Could not" | head -60
       - uses: actions/upload-artifact@v4
         with:
           name: nyxres-apk
