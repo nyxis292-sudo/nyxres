@@ -15,7 +15,8 @@ jobs:
         with:
           gradle-version: 8.5
       - name: Build
-        run: gradle assembleDebug --no-daemon -q 2>&1 | grep -E -A3 "error:|What went wrong|Could not" | head -60
+        run: |
+          gradle assembleDebug --no-daemon > build.log 2>&1 || { grep -E -A4 "error:|What went wrong|Could not" build.log | head -70; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
           name: nyxres-apk
